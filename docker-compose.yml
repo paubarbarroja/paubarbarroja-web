@@ -1,22 +1,29 @@
 services:
-  web:
+  # Nombre de servicio único en cf-edge (Docker lo registra como alias DNS en
+  # todas las redes). El túnel de Cloudflare apunta al container_name.
+  paubarbarroja-site:
     build: .
     container_name: paubarbarroja-web
     networks:
       - cf-edge
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 30s
+      retries: 3
     restart: unless-stopped
 
+  # Único túnel de todo el server: sirve también reptrack y shrtn-dashboard, así
+  # que no depende de la web (si esta cae, el resto debe seguir accesible).
+  # Versión fijada: actualízala a mano tras revisar las notas de la release.
   cloudflared:
-    image: cloudflare/cloudflared:latest
+    image: cloudflare/cloudflared:2026.7.3
     container_name: paubarbarroja-tunnel
     restart: unless-stopped
     command: tunnel run
     environment:
-      - TUNNEL_TOKEN=${TUNNEL_TOKEN}
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:?Debes definir TUNNEL_TOKEN en .env}
     networks:
       - cf-edge
-    depends_on:
-      - web
 
 networks:
   cf-edge:
